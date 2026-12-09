@@ -113,6 +113,32 @@
 通过这些内容与实验，本 notebook 展示了一条完整的多模态大模型技术路线：ViT → CLIP / SigLIP / DINO 视觉编码 → Linear / MLP / Q-Former / Perceiver Resampler 模态对齐 → Self-Attention / Cross-Attention 多模态融合 → LM Head / Autoregressive / Diffusion / Flow Matching 内容生成 → VQ / VAE / Video VAE / Audio Decoder 模态解码，说明了多模态模型如何从原始图像、文本等输入中提取特征、建立跨模态关联，并最终完成多种模态内容的理解与生成。
 
 
+## **09_create_text_embedding_model.ipynb**
+
+本 notebook 主要介绍 **文本嵌入模型（Text Embedding Model）的基本原理、训练方法、损失函数、评估体系以及微调技术**，重点讲解如何利用对比学习优化向量空间中的语义分布，并通过不同的训练策略提升嵌入模型的语义表示能力和领域适应能力。
+
+内容首先介绍 **Embedding 和 Contrastive Learning（对比学习）** 的基本思想，说明如何通过模型训练使语义相近的文本在向量空间中更加接近，而语义不相关的文本相互远离。随后介绍 **SBERT（Sentence-BERT）** 的模型架构，通过对比 Cross-Encoder 和 Bi-Encoder 的计算方式，说明 SBERT 如何利用共享权重的孪生网络（Siamese Architecture）和 Mean Pooling 生成固定维度的句子嵌入向量，从而降低大规模文本相似度计算的开销。
+
+接着进入**嵌入模型的构建与训练**，介绍如何利用 NLI（Natural Language Inference，自然语言推理）数据集中的 Entailment、Neutral 和 Contradiction 构建训练样本，并从模型架构和预训练模型来源两个维度分析基础模型的选择，包括通用预训练语言模型、领域预训练语言模型和已经训练好的 Embedding 模型。
+
+在损失函数部分，Notebook 系统介绍了九类嵌入模型训练损失，包括 **SoftmaxLoss、CosineSimilarityLoss、ContrastiveLoss、TripletLoss、MultipleNegativesRankingLoss（MNRL）、相似度排序损失、无监督表示学习损失、知识蒸馏损失和结构增强损失**，并对其数学原理和优化目标进行详细推导。其中，相似度排序损失重点介绍 CoSENTLoss 和 AnglELoss，说明如何通过相对排序和复数空间中的角度优化提升语义相似度学习能力；无监督表示学习部分介绍 Contrastive Tension 和 TSDAE，说明如何在缺少人工标注数据的情况下训练嵌入模型；知识蒸馏部分介绍 MSELoss、MarginMSELoss 和 DistillKLDivLoss，分别从向量表示、分数差值和概率分布三个层次实现知识迁移；结构增强部分介绍 MatryoshkaLoss 和 AdaptiveLayerLoss，使模型能够灵活调整输出向量维度和推理层数。
+
+随后介绍 **Embedding 模型的评估体系**，区分 Metric（评估指标）与 Benchmark（评估基准），并介绍 STS Benchmark、GLUE、SICK、BEIR、MTEB、C-MTEB 和 MMTEB 等代表性评估基准。其中重点分析 MTEB 中的文本分类、文本聚类、文本对分类、信息检索、重排序、语义文本相似度等评估任务，并从数学角度讲解 Pearson Correlation 和 Spearman Correlation，说明如何分别从线性相关性和等级排序相关性两个角度衡量模型预测的语义相似度。
+
+在模型训练实践部分，Notebook 使用 GLUE 中的 **MNLI 数据集**作为训练数据，以 `bert-base-uncased` 作为基础模型，通过 `SentenceTransformerTrainer` 分别使用 SoftmaxLoss、CosineSimilarityLoss、MultipleNegativesRankingLoss 和 DenoisingAutoEncoderLoss 完成四组训练实验，并利用 STS-B 数据集和 `EmbeddingSimilarityEvaluator` 评估模型的语义表示能力。同时使用 MTEB 中的 Banking77Classification 任务进行进一步评估，说明仅依赖单一评估数据集不足以全面衡量嵌入模型的性能。
+
+最后进入 **嵌入模型微调（Embedding Model Fine-tuning）**，重点介绍以下三种技术方向：
+
+- **Augmented SBERT**：利用少量人工标注的 Gold Dataset 训练 Cross-Encoder，再由 Cross-Encoder 为新的句子对生成 Silver Dataset，最终结合金银数据集训练 Bi-Encoder，从而降低人工标注成本。
+- **PEFT（Parameter-Efficient Fine-Tuning，参数高效微调）**：介绍 Adapter、BitFit、LoRA、AdaLoRA、DoRA、IA³、Prompt Tuning、Prefix Tuning 等方法，并重点推导 DoRA 的权重幅值与方向分解机制，以及 IA³ 对 Transformer 内部激活值的缩放机制。
+- **Domain Adaptation（领域自适应）**：介绍 Source Domain、Target Domain 和 Domain Shift 等概念，说明如何将通用嵌入模型适配到特定领域，使向量空间更加符合目标领域的语义关系。
+
+在微调实践中，Notebook 首先使用已经完成语义表示训练的 `sentence-transformers/all-MiniLM-L6-v2` 替换 `bert-base-uncased`，展示基于预训练 Embedding 模型进行进一步微调的优势。随后通过 Augmented SBERT 实验，使用 10,000 条人工标注样本构建 Gold Dataset，并利用微调后的 Cross-Encoder 为另外 40,000 条句子对生成伪标签，验证了数据增强方法在减少人工标注需求方面的有效性。
+
+通过这些内容与实验，本 notebook 展示了一条完整的嵌入模型训练技术路线：**Embedding → Contrastive Learning → SBERT / Bi-Encoder → 训练样本构建 → 基础模型选择 → 损失函数设计 → 模型训练 → STS / MTEB 评估 → Augmented SBERT → PEFT → Domain Adaptation**，说明了如何从通用预训练语言模型出发构建文本嵌入模型，并通过损失函数优化、数据增强、参数高效微调和领域自适应等技术，进一步提升模型的语义表示能力及其在实际业务场景中的应用效果。
+
+**这一章的核心主线：模型架构决定“如何生成向量”，训练数据决定“学习什么语义关系”，损失函数决定“如何优化向量空间”，评估体系负责“衡量向量表示的质量”，而微调技术则负责“让嵌入模型更好地适应特定任务和领域”。**
+
 ## BPE_with_Python.ipynb
 
 使用 Python 实现 Byte Pair Encoding 算法。
